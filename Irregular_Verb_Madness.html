@@ -518,6 +518,21 @@ html,body{background:var(--bg)}
 .best-score-box,.hub-section,.week-row,.ach-card,.card,.reveal-banner,.overlay-card,.result-box,.weak-list,.pattern-box,.settings-panel,.history-row,.history-chart{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 :root,[data-theme]{--mode-quiz:#3F3F3F;--mode-match:#595959;--mode-flip:#737373;--mode-quiz-soft:rgba(128,128,128,.14);--mode-match-soft:rgba(128,128,128,.14);--mode-flip-soft:rgba(128,128,128,.14)}
 [data-theme="dark"]{--mode-quiz:#4A4A4A;--mode-match:#5F5F5F;--mode-flip:#757575}
+
+/* Image-forward learning UI enhancement */
+#screen-start .title-block{background:linear-gradient(145deg,#fff9e7,#eaf5ff);border:1px solid #e8e5dc;border-radius:28px;padding:28px 18px;box-shadow:0 12px 34px rgba(90,120,150,.12)}
+.title-main{letter-spacing:-.04em}
+.start-actions{gap:12px}
+.mode-btn{border-radius:18px!important;min-height:58px!important;font-size:16px!important;box-shadow:0 5px 14px rgba(0,0,0,.07)}
+#screen-game .prompt-area{padding:18px 12px 20px;background:linear-gradient(145deg,#fff,#f3f8ff);border:1px solid #e5edf7;gap:7px}
+.verb-illustration{width:124px;height:124px;display:flex;align-items:center;justify-content:center;border-radius:28px;background:linear-gradient(145deg,#fff2d8,#e8f4ff);font-size:76px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.8),0 8px 20px rgba(80,120,160,.12);animation:illustrationFloat 2.6s ease-in-out infinite}
+@keyframes illustrationFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.prompt-word{font-size:36px!important;letter-spacing:-.03em}
+.prompt-meaning{font-size:16px!important}
+#screen-game .card{min-height:76px;border-radius:20px;font-size:20px;background:linear-gradient(180deg,var(--surface),var(--surface-alt));border-width:1px;box-shadow:0 5px 16px rgba(0,0,0,.07)}
+#screen-game .card.correct-flash,#screen-game .card.wrong-flash{border-width:2px}
+@media(max-width:480px){.verb-illustration{width:108px;height:108px;font-size:66px}.prompt-word{font-size:32px!important}#screen-game .card{min-height:68px;font-size:18px}}
+
 </style>
 </head>
 <body>
@@ -785,6 +800,7 @@ html,body{background:var(--bg)}
     <div class="prompt-area" id="prompt-area">
       <button class="speak-btn" id="btn-speak">🔊</button>
       <div class="prompt-label" id="prompt-label">원형 → 과거형</div>
+      <div class="verb-illustration" id="verb-illustration" aria-hidden="true">🏃</div>
       <div class="prompt-word" id="prompt-word">GO</div>
       <div class="prompt-meaning" id="prompt-meaning">가다</div>
     </div>
@@ -2270,10 +2286,17 @@ function getTargetLabel(){
   return gameState.targetType === 'pp' ? '과거분사형' : '과거형';
 }
 
+function getVerbIllustration(word, meaning){
+  const icons={be:'🙂',go:'🚶',come:'👋',see:'👀',have:'🎁',do:'🛠️',make:'🧩',get:'📦',take:'👜',give:'🎁',eat:'🍎',say:'💬',run:'🏃',sit:'🪑',stand:'🧍',read:'📚',put:'📍',know:'💡',think:'🤔',tell:'🗣️',find:'🔎',cut:'✂️',write:'✏️',speak:'🗣️',break:'💥',begin:'🚦',drive:'🚗',ride:'🚲',fall:'🍂',grow:'🌱',draw:'🎨',fly:'🦋',throw:'⚾',wear:'👕',choose:'☝️',buy:'🛍️',bring:'📦',catch:'🧤',teach:'👩‍🏫',leave:'🚪',keep:'🗃️',feel:'❤️',sleep:'😴',meet:'🤝',hold:'🤲',build:'🏗️',send:'📨',lose:'😟',pay:'💳',sell:'🏪',win:'🏆',hear:'👂',light:'💡',shine:'✨',dig:'⛏️',hang:'🪝',shut:'🚪',sweep:'🧹',forget:'🧠',freeze:'🧊',hide:'🙈',bite:'🦷',shake:'🫨',steal:'🕵️',tear:'📄',swim:'🏊',sing:'🎤',drink:'🥤',wake:'⏰',blow:'🌬️',show:'🖼️',hit:'🥊',hurt:'🩹',stick:'📌',slide:'🛝',learn:'📖',dream:'💭',kneel:'🧎',leap:'🤸',spin:'🌀',sneak:'🤫',shave:'🪒',withdraw:'🏧'};
+  return icons[word] || (meaning.includes('다') ? '🌈' : '⭐');
+}
+
 function renderPrompt(){
   el.promptLabel.textContent = '원형 → ' + getTargetLabel();
   el.promptWord.textContent = gameState.currentVerb[0];
   el.promptMeaning.textContent = gameState.currentVerb[3];
+  const illustration = document.getElementById('verb-illustration');
+  if(illustration) illustration.textContent = getVerbIllustration(gameState.currentVerb[0], gameState.currentVerb[3]);
   updateProgressFooter();
 }
 
