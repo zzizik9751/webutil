@@ -430,6 +430,27 @@ html,body{
 .tab-btn.active{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
 .study-count{ font-size:12px; color:var(--text-dim); text-align:right; }
 .study-list{ flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; display:flex; flex-direction:column; gap:8px; padding-bottom:8px; }
+.study-viewer{ flex:1; min-height:0; display:flex; flex-direction:column; gap:14px; overflow-y:auto; padding:4px 2px 10px; }
+.study-viewer[hidden]{ display:none !important; }
+.study-list[hidden]{ display:none !important; }
+.study-viewer-top{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.study-viewer-count{ font-size:13px; font-weight:800; color:var(--text-dim); }
+.study-viewer-progress{ height:6px; background:var(--surface-alt); border-radius:99px; overflow:hidden; flex:1; }
+.study-viewer-progress > span{ display:block; height:100%; background:var(--accent); border-radius:99px; transition:width .2s ease; }
+.study-word-card{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); box-shadow:var(--shadow); padding:clamp(22px,6vw,34px) 18px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:12px; }
+.study-word-unit{ font-size:11px; font-weight:800; color:var(--text-dim); letter-spacing:.08em; }
+.study-word-main{ font-size:clamp(36px,10vw,54px); line-height:1.1; font-weight:950; color:var(--text); overflow-wrap:anywhere; }
+.study-word-meaning{ font-size:19px; font-weight:800; color:var(--accent); }
+.study-word-example{ width:100%; text-align:left; padding:15px; border-radius:var(--radius-md); background:var(--surface-alt); color:var(--text); font-size:16px; line-height:1.55; }
+.study-word-example-ko{ width:100%; text-align:left; margin-top:-6px; padding:0 15px; color:var(--text-dim); font-size:13px; line-height:1.5; }
+.study-viewer-actions{ display:flex; gap:8px; width:100%; }
+.study-viewer-actions .btn{ flex:1; min-width:0; }
+.study-viewer-nav{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:auto; }
+.study-viewer-nav button{ min-height:48px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); color:var(--text); font-size:15px; font-weight:800; cursor:pointer; }
+.study-viewer-nav button:disabled{ opacity:.35; cursor:default; }
+.verb-row{ cursor:pointer; }
+.verb-row:active{ transform:scale(.995); }
+
 .verb-row{
   background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); padding:12px 12px;
   display:flex; align-items:center; gap:10px; box-shadow:var(--shadow);
@@ -781,6 +802,28 @@ html,body{background:var(--bg)}
     </div>
     <div class="study-count" id="study-count"></div>
     <div class="study-list" id="study-list"></div>
+    <div class="study-viewer" id="study-viewer" hidden aria-live="polite">
+      <div class="study-viewer-top">
+        <span class="study-viewer-count" id="study-viewer-count">1 / 1</span>
+        <div class="study-viewer-progress"><span id="study-viewer-progress-fill" style="width:0%"></span></div>
+      </div>
+      <div class="study-word-card">
+        <div class="study-word-unit" id="study-viewer-unit"></div>
+        <div class="study-word-main" id="study-viewer-word"></div>
+        <div class="study-word-meaning" id="study-viewer-meaning"></div>
+        <div class="study-viewer-actions">
+          <button class="btn btn-secondary" id="study-viewer-speak">🔊 단어 듣기</button>
+          <button class="btn btn-secondary" id="study-viewer-example-speak">🔊 예문 듣기</button>
+        </div>
+        <div class="study-word-example" id="study-viewer-example"></div>
+        <div class="study-word-example-ko" id="study-viewer-example-ko"></div>
+      </div>
+      <div class="study-viewer-nav">
+        <button type="button" id="study-viewer-prev">← 이전 단어</button>
+        <button type="button" id="study-viewer-next">다음 단어 →</button>
+      </div>
+      <button type="button" class="btn btn-ghost btn-block" id="study-viewer-back">목록으로 돌아가기</button>
+    </div>
   </section>
 
   <!-- ===================== GAME SCREEN ===================== -->
@@ -1026,7 +1069,7 @@ const el = {
   resBestScore:$('res-best-score'), resBestCombo:$('res-best-combo'), resBestStage:$('res-best-stage'),
   patternBox:$('pattern-box'), patternContent:$('pattern-content'),
   weakList:$('weak-list'), weakContent:$('weak-content'),
-  studyList:$('study-list'), studyCount:$('study-count'), studyTabs:document.querySelectorAll('#screen-study .tab-btn'),
+  studyList:$('study-list'), studyCount:$('study-count'), studyViewer:$('study-viewer'), studyTabs:document.querySelectorAll('#screen-study .tab-btn'),
   themeSwatches:document.querySelectorAll('.theme-swatch'),
   stageGrid:$('stage-grid'), selectedStageLabel:$('selected-stage-label'),
   livesRow:$('lives-row'), livesSettingGrid:$('lives-setting-grid'),
@@ -1240,6 +1283,18 @@ function bindEvents(){
       gameState.studyTier = tab.dataset.tier;
       renderStudyList();
     });
+  });
+  $('study-viewer-prev').addEventListener('click', () => showStudyViewer(studyViewerIndex - 1));
+  $('study-viewer-next').addEventListener('click', () => showStudyViewer(studyViewerIndex + 1));
+  $('study-viewer-back').addEventListener('click', () => {
+    el.studyViewer.hidden = true;
+    el.studyList.hidden = false;
+  });
+  document.addEventListener('keydown', (e) => {
+    if(!$('screen-study').classList.contains('active') || el.studyViewer.hidden) return;
+    if(e.key === 'ArrowLeft') showStudyViewer(studyViewerIndex - 1);
+    if(e.key === 'ArrowRight') showStudyViewer(studyViewerIndex + 1);
+    if(e.key === 'Escape'){ el.studyViewer.hidden = true; el.studyList.hidden = false; }
   });
 }
 
@@ -1605,18 +1660,46 @@ function goHome(){
 /* =========================================================================
    학습 모드 (게임이 아닌, 동사 목록 훑어보기)
    ========================================================================= */
+let studyViewerIndex = 0;
+function currentStudyPool(){ return poolOfTier(gameState.studyTier); }
 function openStudyMode(){
   showScreen('study');
+  el.studyList.hidden = false;
+  el.studyViewer.hidden = true;
   renderStudyList();
+}
+function showStudyViewer(index){
+  const list = currentStudyPool();
+  if(!list.length) return;
+  studyViewerIndex = Math.max(0, Math.min(index, list.length - 1));
+  const v = list[studyViewerIndex];
+  el.studyList.hidden = true;
+  el.studyViewer.hidden = false;
+  $('study-viewer-count').textContent = (studyViewerIndex + 1) + ' / ' + list.length;
+  $('study-viewer-progress-fill').style.width = ((studyViewerIndex + 1) / list.length * 100) + '%';
+  $('study-viewer-unit').textContent = 'UNIT ' + v[2];
+  $('study-viewer-word').textContent = v[0];
+  $('study-viewer-meaning').textContent = v[1];
+  $('study-viewer-example').innerHTML = highlightWord(v[3], v[0]);
+  $('study-viewer-example-ko').textContent = v[4];
+  $('study-viewer-prev').disabled = studyViewerIndex === 0;
+  $('study-viewer-next').disabled = studyViewerIndex === list.length - 1;
+  $('study-viewer-speak').onclick = () => speakWord(v[0]);
+  $('study-viewer-example-speak').onclick = () => speakWord(v[3]);
 }
 function renderStudyList(){
   const tier = gameState.studyTier;
   const list = poolOfTier(tier);
   el.studyCount.textContent = list.length + '개 단어';
   el.studyList.innerHTML = '';
-  list.forEach(v => {
+  el.studyList.hidden = false;
+  el.studyViewer.hidden = true;
+  list.forEach((v, index) => {
     const row = document.createElement('div');
     row.className = 'verb-row';
+    row.setAttribute('role','button');
+    row.setAttribute('tabindex','0');
+    row.setAttribute('aria-label', v[0] + ' 상세 학습');
     const dictLink = (word) =>
       '<a class="dict-link" href="https://en.dict.naver.com/#/search?query=' + encodeURIComponent(word) +
       '" target="_blank" rel="noopener noreferrer">' + escapeHtml(word) + '</a>';
@@ -1628,7 +1711,18 @@ function renderStudyList(){
         '<div class="ex-ko">' + escapeHtml(v[4]) + '</div>' +
       '</div>' +
       '<button class="speak-mini" aria-label="발음 듣기">🔊</button>';
-    row.querySelector('.speak-mini').addEventListener('click', () => speakWordsSequential([v[0], v[3]]));
+    row.addEventListener('click', (e) => {
+      if(e.target.closest('a,button')) return;
+      showStudyViewer(index);
+    });
+    row.addEventListener('keydown', (e) => {
+      if((e.key === 'Enter' || e.key === ' ') && !e.target.closest('a,button')){
+        e.preventDefault(); showStudyViewer(index);
+      }
+    });
+    row.querySelector('.speak-mini').addEventListener('click', (e) => {
+      e.stopPropagation(); speakWordsSequential([v[0], v[3]]);
+    });
     el.studyList.appendChild(row);
   });
 }
