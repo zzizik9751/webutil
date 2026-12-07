@@ -53,6 +53,10 @@
   button.ch:active{transform:translateY(0);}
   button.ch.snippet{font-size:12px;font-family:ui-monospace,Consolas,monospace;color:var(--accent);}
 
+  .gojuon{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px;}
+  button.ch.go{min-width:0;width:100%;height:auto;padding:3px 0 2px;flex-direction:column;gap:1px;}
+  button.ch.go b{font-size:17px;font-weight:600;line-height:1.15;}
+  button.ch.go i{font-style:normal;font-size:9px;color:var(--muted);line-height:1;}
   #recent .row:empty:after{content:"버튼을 누르면 여기에 쌓여요";color:var(--muted);font-size:12px;}
 
   #app.collapsed #groups{display:none;}
@@ -85,6 +89,7 @@
   <div class="bar">
     <input id="combo" type="text" placeholder="여기에 문자가 쌓입니다" autocomplete="off">
     <button class="btn copy" id="copyAllBtn" title="조합창 전체 복사">복사</button>
+    <button class="btn mini" id="jaBtn" title="일본어(히라가나·카타카나) 입력 화면으로 전환">일본어</button>
     <button class="btn clear" id="clearBtn" title="조합창 비우기">초기화</button>
     <button class="btn mini" id="toggleBtn" title="접으면 최근 사용만">접기</button>
     <button class="btn mini" id="pipBtn" title="화면 맨 위에 작게 띄우기">📌</button>
@@ -139,6 +144,21 @@ const GROUPS = [
   ]],
 ];
 
+const kana=(s)=>s.split(" ");
+const JA_GROUPS = [
+  ["히라가나 (탁음·반탁음)", kana("が ぎ ぐ げ ご ざ じ ず ぜ ぞ だ ぢ づ で ど ば び ぶ べ ぼ ぱ ぴ ぷ ぺ ぽ")],
+  ["히라가나 (작은 글자)", kana("ぁ ぃ ぅ ぇ ぉ ゃ ゅ ょ っ ゎ")],
+  ["카타카나 (탁음·반탁음)", kana("ガ ギ グ ゲ ゴ ザ ジ ズ ゼ ゾ ダ ヂ ヅ デ ド バ ビ ブ ベ ボ パ ピ プ ペ ポ ヴ")],
+  ["카타카나 (작은 글자)", kana("ァ ィ ゥ ェ ォ ャ ュ ョ ッ ヮ ヵ ヶ")],
+  ["일본어 기호", kana("ー 、 。 「 」 『 』 ・ ～ ！ ？ … （ ） 〜 々 〆")],
+];
+// 오십음도: 세로 5줄(あ·い·う·え·お단) × 가로 11칸(あ행~わ행, ん)
+const GOJUON_COLS=[["a","i","u","e","o"],["ka","ki","ku","ke","ko"],["sa","shi","su","se","so"],["ta","chi","tsu","te","to"],["na","ni","nu","ne","no"],["ha","hi","fu","he","ho"],["ma","mi","mu","me","mo"],["ya","","yu","","yo"],["ra","ri","ru","re","ro"],["wa","","","","wo"],["n","","","",""]];
+const GOJUON_HIRA=["あいうえお","かきくけこ","さしすせそ","たちつてと","なにぬねの","はひふへほ","まみむめも","や　ゆ　よ","らりるれろ","わ　　　を","ん　　　　"];
+const toKata=(c)=>String.fromCharCode(c.charCodeAt(0)+0x60);
+const MODE_KEY = "specialToolbarMode_v1";
+let jaMode = false;
+try{ jaMode = localStorage.getItem(MODE_KEY)==="ja"; }catch(e){}
 const RECENT_KEY = "specialToolbarRecent_v2";
 const toastEl = document.getElementById("toast");
 const combo = document.getElementById("combo");
@@ -189,9 +209,25 @@ function makeBtn(item){
 }
 function normalize(v){return (typeof v==="string")?{text:v}:v;}
 
+function makeGojuon(name,kata){
+  const g=document.createElement("div"); g.className="group";
+  const lab=document.createElement("div"); lab.className="glabel"; lab.textContent=name;
+  const grid=document.createElement("div"); grid.className="gojuon";
+  for(let r=0;r<5;r++){ for(let c=0;c<11;c++){
+    const ch=GOJUON_HIRA[c][r], ro=GOJUON_COLS[c][r];
+    if(!ch||ch==="　"){ grid.appendChild(document.createElement("span")); continue; }
+    const t=kata?toKata(ch):ch, b=document.createElement("button");
+    b.className="ch go"; b.title=t+"  ("+ro+")";
+    b.innerHTML="<b></b><i></i>"; b.firstChild.textContent=t; b.lastChild.textContent=ro;
+    b.addEventListener("click",()=>onPick({text:t}));
+    grid.appendChild(b);
+  }}
+  g.appendChild(lab); g.appendChild(grid); return g;
+}
 function renderGroups(){
   const wrap=document.getElementById("groups"); wrap.innerHTML="";
-  GROUPS.forEach(([name,items])=>{
+  if(jaMode){ wrap.appendChild(makeGojuon("히라가나 (오십음도)",false)); wrap.appendChild(makeGojuon("카타카나 (오십음도)",true)); }
+  (jaMode?JA_GROUPS:GROUPS).forEach(([name,items])=>{
     const g=document.createElement("div"); g.className="group";
     const lab=document.createElement("div"); lab.className="glabel"; lab.textContent=name;
     const row=document.createElement("div"); row.className="row";
@@ -260,7 +296,21 @@ pipBtn.addEventListener("click",async()=>{
   }catch(e){ showToast("작은 창 열기에 실패했어요"); }
 });
 
-renderGroups(); renderRecent();
+// 일본어 ↔ 특수문자 전환
+const jaBtn=document.getElementById("jaBtn");
+function applyMode(){
+  jaBtn.textContent = jaMode ? "특수문자" : "일본어";
+  jaBtn.title = jaMode ? "특수문자 화면으로 돌아가기" : "일본어(히라가나·카타카나) 입력 화면으로 전환";
+  jaBtn.classList.toggle("on", jaMode);
+  renderGroups();
+}
+jaBtn.addEventListener("click",()=>{
+  jaMode=!jaMode;
+  try{localStorage.setItem(MODE_KEY, jaMode?"ja":"sc");}catch(e){}
+  applyMode();
+  showToast(jaMode?"일본어 입력":"특수문자");
+});
+applyMode(); renderRecent();
 </script>
 </body>
 </html>
