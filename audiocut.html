@@ -133,6 +133,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   <div class="tabs" role="tablist">
     <button class="tab on" data-tab="cut" role="tab">구간 자르기</button>
     <button class="tab" data-tab="conv" role="tab">MP3 ↔ Opus 변환</button>
+    <button class="tab" data-tab="trim" role="tab">일괄 앞부분 삭제</button>
   </div>
 
   <!-- ================= 자르기 ================= -->
@@ -222,6 +223,42 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     </div>
     <div id="qlist"></div>
     <p class="note">· 변환 시 제목·앨범아트 등 태그는 유지되지 않습니다 (자르기에서는 유지).<br>· Opus 출력은 WebCodecs를 지원하는 최신 Chrome · Edge에서 동작합니다.</p>
+  </section>
+
+
+  <!-- ================= 일괄 앞부분 삭제 ================= -->
+  <section class="panel" id="p-trim">
+    <div class="box">
+      <p class="title">삭제 설정</p>
+      <div class="opt">
+        <span class="k">앞에서</span>
+        <input type="text" class="tin" id="trimSec" value="5" style="width:80px" spellcheck="false"> <span>초 삭제</span>
+        <span class="hint">예) 5 · 2.5</span>
+      </div>
+      <div class="opt">
+        <span class="k">저장 방식</span>
+        <label><input type="radio" name="tsave" value="zip" checked> ZIP 하나로 묶기</label>
+        <label><input type="radio" name="tsave" value="each"> 파일별 개별 다운로드</label>
+      </div>
+      <div class="opt">
+        <span class="k">파일명</span>
+        <label><input type="checkbox" id="trimKeep"> 원본 이름 그대로 (끄면 이름 뒤에 _앞5초삭제 를 붙임)</label>
+      </div>
+      <p class="warn" id="trimWarn"></p>
+    </div>
+
+    <div class="drop" id="trimDrop">
+      <div class="big">MP3 · Opus 파일 선택 (여러 개 가능)</div>
+      <div class="sm">끌어다 놓거나 클릭 · 재인코딩 없이 원본 음질 그대로 앞부분만 잘라냅니다</div>
+    </div>
+    <input type="file" id="trimFile" accept=".mp3,.opus,.ogg,.oga,audio/mpeg,audio/ogg,audio/opus" multiple hidden>
+
+    <div class="actions">
+      <button class="primary" id="bTrim" disabled>일괄 삭제 시작</button>
+      <button id="bTrimClear">목록 비우기</button>
+    </div>
+    <div id="tlist"></div>
+    <p class="note">· MP3는 프레임(약 26ms) 단위로 잘라 시작점이 설정 값보다 최대 26ms 앞설 수 있습니다. Opus는 샘플 단위로 정확합니다.<br>· 설정한 시간보다 짧은 파일은 건너뜁니다. 원본 파일은 바뀌지 않습니다.<br>· 제목·앨범아트 등 ID3 태그는 유지됩니다.</p>
   </section>
 
   <div class="credit">
@@ -1258,6 +1295,110 @@ function encodeMp3(chans, rate, kbps, onP){
     w.postMessage({chans:copies, rate, kbps}, copies.map(c=>c.buffer));
   });
 }
+
+/* ============================================================
+   ✂️ 일괄 앞부분 삭제 탭
+   ============================================================ */
+const CRC32T=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); t[n]=c>>>0; } return t; })();
+function crc32(u8){ let c=0xFFFFFFFF; for(let i=0;i<u8.length;i++) c=CRC32T[(c^u8[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+// 무압축(stored) ZIP — 오디오는 이미 압축되어 있으므로 충분
+function makeZip(files){
+  const enc=new TextEncoder(), parts=[], cen=[]; let off=0;
+  const d=new Date(), dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate(), tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1);
+  for(const f of files){
+    const nm=enc.encode(f.name), crc=crc32(f.data), sz=f.data.length;
+    const lh=new Uint8Array(30+nm.length), v=new DataView(lh.buffer);
+    v.setUint32(0,0x04034b50,true); v.setUint16(4,20,true); v.setUint16(6,0x0800,true); v.setUint16(8,0,true);
+    v.setUint16(10,tm,true); v.setUint16(12,dt,true); v.setUint32(14,crc,true); v.setUint32(18,sz,true); v.setUint32(22,sz,true);
+    v.setUint16(26,nm.length,true); v.setUint16(28,0,true); lh.set(nm,30);
+    parts.push(lh,f.data);
+    const ch=new Uint8Array(46+nm.length), c=new DataView(ch.buffer);
+    c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(10,0,true);
+    c.setUint16(12,tm,true); c.setUint16(14,dt,true); c.setUint32(16,crc,true); c.setUint32(20,sz,true); c.setUint32(24,sz,true);
+    c.setUint16(28,nm.length,true); c.setUint32(42,off,true); ch.set(nm,46); cen.push(ch);
+    off+=lh.length+sz;
+  }
+  const cdSize=cen.reduce((a,b)=>a+b.length,0);
+  const end=new Uint8Array(22), e=new DataView(end.buffer);
+  e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,cdSize,true); e.setUint32(16,off,true);
+  return concatU8([...parts,...cen,end]);
+}
+
+const TQ=[]; let trimRunning=false;
+const trimSecVal=()=>{ const v=parseTime($('trimSec').value); return (isFinite(v)&&v>0)?v:NaN; };
+function refreshTrimBtn(){ $('bTrim').disabled = trimRunning || !TQ.some(q=>!q.done); }
+bindDrop($('trimDrop'), $('trimFile'), files=>{
+  for(const f of files){
+    const li=document.createElement('div'); li.className='item';
+    li.innerHTML=`<div class="qn"></div><div class="qs">대기 중</div>`;
+    li.querySelector('.qn').textContent=f.name+'  ('+fmtSize(f.size)+')';
+    $('tlist').appendChild(li);
+    TQ.push({file:f, li, done:false, out:null});
+  }
+  refreshTrimBtn();
+});
+$('bTrimClear').onclick=()=>{ if(trimRunning) return; TQ.length=0; $('tlist').innerHTML=''; refreshTrimBtn(); };
+$('trimSec').addEventListener('keydown',e=>e.stopPropagation());
+$('trimSec').addEventListener('input',()=>{ $('trimSec').classList.toggle('bad', isNaN(trimSecVal())); });
+
+async function trimOne(file, sec, keepName){
+  const buf=new Uint8Array(await file.arrayBuffer());
+  const ext0=(file.name.split('.').pop()||'').toLowerCase();
+  let kind=null;
+  if(ascii(buf,0,4)==='OggS') kind='opus';
+  else if(ascii(buf,0,3)==='ID3' || MP3.header(buf,0) || ext0==='mp3') kind='mp3';
+  else throw new Error('MP3 또는 Ogg Opus 파일이 아닙니다.');
+  const info = kind==='opus' ? OGG.parseOpus(buf) : MP3.parse(buf);
+  if(!(info.duration>0)) throw new Error('재생 길이를 확인할 수 없습니다.');
+  if(sec>=info.duration) throw new Error(`건너뜀: 파일 길이(${fmtTime(info.duration)})가 삭제 시간(${sec}초)보다 짧거나 같습니다.`);
+  const r = kind==='mp3' ? MP3.cut(info,sec,info.duration) : OGG.cutOpus(info,sec,info.duration);
+  const ext = kind==='mp3' ? 'mp3' : (ext0==='ogg'?'ogg':'opus');
+  const secTxt = String(+sec.toFixed(3)).replace('.','_');
+  const name = keepName ? `${baseName(file.name)}.${ext}` : `${baseName(file.name)}_앞${secTxt}초삭제.${ext}`;
+  return {name, data:r.data, mime: kind==='mp3'?'audio/mpeg':'audio/ogg', from:info.duration, to:r.t1-r.t0};
+}
+
+$('bTrim').onclick=async()=>{
+  const sec=trimSecVal();
+  if(isNaN(sec)){ $('trimSec').classList.add('bad'); $('trimWarn').textContent='삭제할 시간을 0보다 큰 숫자로 입력하세요. 예) 5'; return; }
+  $('trimWarn').textContent='';
+  const mode=document.querySelector('input[name=tsave]:checked').value, keep=$('trimKeep').checked;
+  trimRunning=true; $('bTrim').disabled=true; $('bTrimClear').disabled=true;
+  const outs=[]; let okN=0, failN=0;
+  for(const q of TQ){
+    if(q.done) continue;
+    const st=q.li.querySelector('.qs'); st.textContent='처리 중…';
+    try{
+      const o=await trimOne(q.file, sec, keep);
+      q.out=o; outs.push(o); okN++;
+      const blob=new Blob([o.data],{type:o.mime}), url=URL.createObjectURL(blob);
+      st.innerHTML=`<span class="ok">완료</span> ${fmtTime(o.from)} → ${fmtTime(o.to)} · ${fmtSize(blob.size)} — <a class="dl"></a>`;
+      const a=st.querySelector('a'); a.href=url; a.download=o.name; a.textContent='⬇ '+o.name;
+      if(mode==='each'){ a.click(); await new Promise(r=>setTimeout(r,250)); }
+    }catch(e){
+      failN++;
+      st.innerHTML='<span class="err">실패: </span>'; st.append(document.createTextNode(e.message||String(e)));
+    }
+    q.done=true;
+    await sleep0();
+  }
+  if(mode==='zip' && outs.length){
+    const used=new Map();
+    const files=outs.map(o=>{
+      let n=o.name; const c=used.get(n)||0; used.set(o.name,c+1);
+      if(c){ const m=n.match(/^(.*?)(\.[^.]+)$/); n = m ? `${m[1]} (${c+1})${m[2]}` : `${n} (${c+1})`; }
+      return {name:n, data:o.data};
+    });
+    const zip=makeZip(files), zurl=URL.createObjectURL(new Blob([zip],{type:'application/zip'}));
+    const zname=`audiocut_앞${String(+sec.toFixed(3)).replace('.','_')}초삭제_${outs.length}개.zip`;
+    const box=document.createElement('div'); box.className='item';
+    box.innerHTML=`<div class="qn"><span class="ok">ZIP 저장</span> · <a class="dl"></a></div><div class="qs">${outs.length}개 파일 · ${fmtSize(zip.length)}</div><div class="hint">다운로드가 시작되지 않으면 파일명을 클릭하세요.</div>`;
+    const a=box.querySelector('a'); a.href=zurl; a.download=zname; a.textContent='⬇ '+zname;
+    $('tlist').prepend(box); a.click();
+  }
+  toast(`완료 ${okN}개${failN?` · 실패/건너뜀 ${failN}개`:''}`);
+  trimRunning=false; $('bTrimClear').disabled=false; refreshTrimBtn();
+};
 </script>
 </body>
 </html>
