@@ -95,7 +95,10 @@
   .cell.bl{border-left:2.5px solid var(--thick);}
   .cell.br{border-right:2.5px solid var(--thick);}
   .cell .x{font-size:.5em; color:rgba(0,0,0,.38); font-weight:700;}
-  .cell .dog{filter:drop-shadow(0 2px 1px rgba(0,0,0,.18));}
+  .cell .dog{display:flex;align-items:center;justify-content:center;width:100%;height:100%;pointer-events:none;}
+  .cell .dog img{display:block;width:96%;height:96%;max-width:78px;max-height:78px;object-fit:contain;filter:drop-shadow(0 2px 1px rgba(0,0,0,.16));}
+  .cell .dog.found img{animation:foundPop .72s cubic-bezier(.2,.8,.25,1.2) both;}
+  @keyframes foundPop{0%{transform:scale(.45) rotate(-12deg);opacity:.35}55%{transform:scale(1.16) rotate(7deg)}78%{transform:scale(.94) rotate(-3deg)}100%{transform:scale(1) rotate(0);opacity:1}}
   .cell.conflict .dog{animation:shake .35s;}
   .cell.conflict{box-shadow:inset 0 0 0 3px var(--bad); border-radius:4px;}
   .cell.hintlock .dog{filter:drop-shadow(0 0 4px var(--good));}
@@ -197,6 +200,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 <script>
 /* ============ 영역 색상 (최대 9) ============ */
+/* 움직이는 허스키 (APNG) */
+const HUSKY="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgLTQ1IDUwMCA1MDAiIHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIj48Zz48YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InRyYW5zbGF0ZSIgdmFsdWVzPSIwIDA7MCAxMjswIDAiIGR1cj0iMXMiICByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPjxwYXRoIGQ9Ik02OCAzNjVDNjggMzAwIDgwIDI1MCA5NSAyMDVDMTAwIDE0MCAxMTIgNzAgMTM4IDM2UTE1MCAyNiAxNjIgMzhRMTkwIDcwIDIwMyAxMTBRMjUwIDEwMCAyOTcgMTEwUTMxMCA3MCAzMzggMzhRMzUwIDI2IDM2MiAzNkMzODggNzAgNDAwIDE0MCA0MDUgMjA1QzQyMCAyNTAgNDMyIDMwMCA0MzIgMzY1IiBmaWxsPSIjNWE1YTVlIiBzdHJva2U9IiMyYjJiMmUiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiAvPjxwYXRoIGQ9Ik0xMjIgMTQyUTEyMiA5MiAxNDMgNjJRMTY1IDg0IDE3NSAxMTJRMTQ4IDEyMCAxMjIgMTQyWiIgZmlsbD0iI2Y2YjllOCIgc3Ryb2tlPSJub25lIiBzdHJva2Utd2lkdGg9IjgiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgLz48cGF0aCBkPSJNMzc4IDE0MlEzNzggOTIgMzU3IDYyUTMzNSA4NCAzMjUgMTEyUTM1MiAxMjAgMzc4IDE0MloiIGZpbGw9IiNmNmI5ZTgiIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSI4IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiIC8+PHBhdGggZD0iTTY2IDM5MEM2NiAzMDAgOTAgMjUwIDEyMiAyMTVDMTQ1IDE2NSAxODAgMTUwIDIxNSAxNTRRMjQwIDE1OCAyNDQgMTg1TDI1MCAxNDJMMjU2IDE4NVEyNjAgMTU4IDI4NSAxNTRDMzIwIDE1MCAzNTUgMTY1IDM3OCAyMTVDNDEwIDI1MCA0MzQgMzAwIDQzNCAzOTBaIiBmaWxsPSIjZmZmIiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiAvPjxlbGxpcHNlIGN4PSIxODgiIGN5PSIxNjMiIHJ4PSIyMCIgcnk9IjEwIiBmaWxsPSIjZmZmIiB0cmFuc2Zvcm09InJvdGF0ZSgtMTggMTg4IDE2MykiLz48ZWxsaXBzZSBjeD0iMzEyIiBjeT0iMTYzIiByeD0iMjAiIHJ5PSIxMCIgZmlsbD0iI2ZmZiIgdHJhbnNmb3JtPSJyb3RhdGUoMTggMzEyIDE2MykiLz48Zz48ZWxsaXBzZSBjeD0iMTg1IiBjeT0iMjAyIiByeD0iMjEiIHJ5PSIyMyIgZmlsbD0iIzE2MTYxNiI+PGFuaW1hdGUgYXR0cmlidXRlTmFtZT0icnkiIHZhbHVlcz0iMjM7MjM7MzsyMzsyMyIga2V5VGltZXM9IjA7MC42MjswLjY2OzAuNzA7MSIgZHVyPSIzLjJzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPjwvZWxsaXBzZT48Y2lyY2xlIGN4PSIxOTIiIGN5PSIxOTQiIHI9IjciIGZpbGw9IiNmZmYiPjxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9Im9wYWNpdHkiIHZhbHVlcz0iMTsxOzA7MTsxIiBrZXlUaW1lcz0iMDswLjYyOzAuNjY7MC43MDsxIiBkdXI9IjMuMnMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+PC9jaXJjbGU+PC9nPjxnPjxlbGxpcHNlIGN4PSIzMTUiIGN5PSIyMDIiIHJ4PSIyMSIgcnk9IjIzIiBmaWxsPSIjMTYxNjE2Ij48YW5pbWF0ZSBhdHRyaWJ1dGVOYW1lPSJyeSIgdmFsdWVzPSIyMzsyMzszOzIzOzIzIiBrZXlUaW1lcz0iMDswLjYyOzAuNjY7MC43MDsxIiBkdXI9IjMuMnMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+PC9lbGxpcHNlPjxjaXJjbGUgY3g9IjMyMiIgY3k9IjE5NCIgcj0iNyIgZmlsbD0iI2ZmZiI+PGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIxOzE7MDsxOzEiIGtleVRpbWVzPSIwOzAuNjI7MC42NjswLjcwOzEiIGR1cj0iMy4ycyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz48L2NpcmNsZT48L2c+PHBhdGggZD0iTTE3MiAyODBRMjE1IDI4OCAyNTAgMjYyUTI4NSAyODggMzI4IDI4MFEzMjAgMzIyIDI5MiAzMjJMMjA4IDMyMlExODAgMzIyIDE3MiAyODBaIiBmaWxsPSIjMTUxMjEyIiBzdHJva2U9IiMyYjJiMmUiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiAvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDI1MCAzMDUpIj48Zz48YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InNjYWxlIiB2YWx1ZXM9IjEgMTsxIDEuMTY7MSAxIiBkdXI9IjAuNXMiICByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPjxwYXRoIGQ9Ik0tNDAgMEMtNDggNTYgLTMwIDg4IDAgODhDMzAgODggNDggNTYgNDAgMFoiIGZpbGw9IiNmZmFiYjgiIHN0cm9rZT0iIzJiMmIyZSIgc3Ryb2tlLXdpZHRoPSI4IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiIC8+PHBhdGggZD0iTTAgOEwwIDQ4IiBmaWxsPSJub25lIiBzdHJva2U9IiNlNTdmOTAiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiAvPjwvZz48L2c+PGVsbGlwc2UgY3g9IjI1MCIgY3k9IjIxMyIgcng9IjI0IiByeT0iMTkiIGZpbGw9IiMxMTEiLz48ZWxsaXBzZSBjeD0iMjQzIiBjeT0iMjA2IiByeD0iNyIgcnk9IjQiIGZpbGw9IiM2NjYiLz48cGF0aCBkPSJNMjUwIDIzMkwyNTAgMjU5IiBmaWxsPSJub25lIiBzdHJva2U9IiMyYjJiMmUiIHN0cm9rZS13aWR0aD0iNyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiAvPjwvZz48cGF0aCBkPSJNMTggMzU1QzEyIDMxMCA1NSAyODggOTAgMjk0QzEyMiAzMDAgMTM2IDMyNSAxMjggMzUwTDEyNiAzNzRDMTAwIDM5MCA1MCAzOTIgMjQgMzgyWiIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjMmIyYjJlIiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgLz48ZyB0cmFuc2Zvcm09Im1hdHJpeCgtMSwwLDAsMSw1MDAsMCkiPjxwYXRoIGQ9Ik0xOCAzNTVDMTIgMzEwIDU1IDI4OCA5MCAyOTRDMTIyIDMwMCAxMzYgMzI1IDEyOCAzNTBMMTI2IDM3NEMxMDAgMzkwIDUwIDM5MiAyNCAzODJaIiBmaWxsPSIjZmZmIiBzdHJva2U9IiMyYjJiMmUiIHN0cm9rZS13aWR0aD0iNyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiAvPjwvZz48L3N2Zz4=";
 const COLORS=["#ffc9c9","#ffe0b3","#fff3b0","#d7f0bf","#b8eddb","#c2e0ff","#d9d2ff","#f5c8ef","#e8dcc4"];
 
 /* ============ 퍼즐 엔진 (퀸즈형) ============ */
@@ -301,7 +306,7 @@ const snd={
 const state={
   N:6, reg:[], solution:[], cells:[], diff:"easy",
   notesMode:false, mistakes:0, hints:3, timer:null, startTime:0, won:false,
-  sound:true, autoErr:true, autoX:false, locked:[]
+  sound:true, autoErr:true, autoX:false, locked:[], foundAnim:new Set()
 };
 const DIFF={easy:6, medium:7, hard:8, expert:9};
 
@@ -340,7 +345,11 @@ function render(){
     const d=state.elems[i], v=state.cells[i];
     d.classList.remove("conflict","hintlock");
     let inner="";
-    if(v===1){ inner=`<span class="dog">🐶</span>`; if(state.locked[i]) d.classList.add("hintlock"); }
+    if(v===1){
+      const justFound=state.foundAnim.has(i);
+      inner=`<span class="dog ${justFound?"found":""}"><img src="${HUSKY}" alt="강아지"></span>`;
+      if(state.locked[i]) d.classList.add("hintlock");
+    }
     else if(v===2){ inner=`<span class="x">✕</span>`; }
     d.innerHTML=inner;
   }
@@ -382,6 +391,12 @@ function updateStats(){
   document.getElementById("hintsLeft").textContent=state.hints;
 }
 
+/* ============ 발견 애니메이션 ============ */
+function playFoundAnimation(i){
+  state.foundAnim.add(i); render();
+  setTimeout(()=>{state.foundAnim.delete(i); render();},1500);
+}
+
 /* ============ 인터랙션 ============ */
 function onCell(i){
   if(state.won || state.locked[i]) return;
@@ -400,6 +415,7 @@ function onCell(i){
     state.cells[i]=0; snd.erase();
   }
   render();
+  if(v===2 && state.cells[i]===1 && state.solution[i]) playFoundAnimation(i);
   checkWin();
 }
 function toggleX(i){
@@ -432,6 +448,7 @@ function useHint(){
   if(state.autoX) autoMarkX(i);
   state.hints--; snd.hint(); render();
   state.elems[i].classList.add("flash");
+  playFoundAnimation(i);
   checkWin();
 }
 function checkBoard(){
@@ -503,6 +520,7 @@ function newGame(){
     state.reg=g.reg; state.solution=g.solution;
     state.cells=new Array(state.N*state.N).fill(0);
     state.locked=new Array(state.N*state.N).fill(false);
+    state.foundAnim.clear();
     state.mistakes=0; state.hints=3; state.won=false;
     buildBoard(); render(); startTimer();
     loadingEl.classList.remove("show");
