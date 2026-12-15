@@ -70,6 +70,20 @@
   .app-footer{margin-top:16px;text-align:center;font-size:11px;color:var(--muted);}
   .app-footer a{color:var(--accent);text-decoration:none;}
   .app-footer a:hover{text-decoration:underline;}
+
+  .tabs{display:flex;gap:4px;margin:0 0 4px;}
+  .tabs button{flex:1;height:32px;border:1px solid var(--btn-line);border-radius:10px;background:var(--card);color:var(--muted);font:700 13px inherit;font-family:inherit;cursor:pointer;}
+  .tabs button.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent);}
+  .msec{margin-top:12px;}
+  table.mt{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--card);font-size:12px;}
+  table.mt th,table.mt td{border:1px solid var(--line);padding:4px 6px;text-align:center;vertical-align:middle;}
+  table.mt th{background:var(--accent-soft);font-size:11px;}
+  table.mt td.r{font-size:14px;overflow:hidden;}
+  table.mt th:nth-child(1){width:17%;} table.mt th:nth-child(2){width:23%;} table.mt th:nth-child(3){width:31%;} table.mt th:nth-child(4){width:29%;}
+  table.mt td.r mjx-container{margin:0!important;}
+  table.mt td.c{cursor:pointer;font-family:ui-monospace,Consolas,monospace;font-size:11px;word-break:break-all;text-align:left;font-size:10.5px;}
+  table.mt td.c:hover{background:var(--accent-soft);color:var(--accent);}
+  .mnote{font-size:11px;color:var(--muted);margin:6px 2px 0;line-height:1.6;}
 </style>
 <style id="zz-standard">
 /* zzizik 디자인 기준 (웹프로그램_디자인기준.md) — 아래 블록이 원본 스타일을 덮어씁니다 */
@@ -89,9 +103,10 @@
   <div class="bar">
     <input id="combo" type="text" placeholder="여기에 문자가 쌓입니다" autocomplete="off">
     <button class="btn copy" id="copyAllBtn" title="조합창 전체 복사">복사</button>
-    <button class="btn mini" id="jaBtn" title="일본어(히라가나·카타카나) 입력 화면으로 전환">일본어</button>
     <button class="btn clear" id="clearBtn" title="조합창 비우기">초기화</button>
     <button class="btn mini" id="toggleBtn" title="접으면 최근 사용만">접기</button>
+    <button class="btn mini" id="jaBtn" data-m="ja" title="일본어(히라가나·카타카나) — 다시 누르면 특수문자">일본어</button>
+    <button class="btn mini" id="mathBtn" data-m="math" title="수식 설명표(LaTeX·한글 수식) — 다시 누르면 특수문자">수식</button>
     <button class="btn mini" id="pipBtn" title="화면 맨 위에 작게 띄우기">📌</button>
   </div>
   <div class="hint">문자 버튼을 누르면 조합창에 쌓이고, 그 문자도 바로 복사됩니다.</div>
@@ -157,8 +172,9 @@ const GOJUON_COLS=[["a","i","u","e","o"],["ka","ki","ku","ke","ko"],["sa","shi",
 const GOJUON_HIRA=["あいうえお","かきくけこ","さしすせそ","たちつてと","なにぬねの","はひふへほ","まみむめも","や　ゆ　よ","らりるれろ","わ　　　を","ん　　　　"];
 const toKata=(c)=>String.fromCharCode(c.charCodeAt(0)+0x60);
 const MODE_KEY = "specialToolbarMode_v1";
-let jaMode = false;
-try{ jaMode = localStorage.getItem(MODE_KEY)==="ja"; }catch(e){}
+let mode = "sc";
+try{ const m=localStorage.getItem(MODE_KEY); mode = (m==="ja"||m==="math")?m:"sc"; }catch(e){}
+const MATH = [["기본 수식", [["분수", "\\frac{a}{b}", "\\frac{a}{b}", "a over b"], ["제곱", "x^2", "x^2", "x^2"], ["n제곱", "x^{10}", "x^{10}", "x^10"], ["아래첨자", "x_1", "x_1", "x_1"], ["복합 아래첨자", "V_{out}", "V_{out}", "V_{out}"], ["제곱근", "\\sqrt{x}", "\\sqrt{x}", "sqrt x"], ["n제곱근", "\\sqrt[3]{x}", "\\sqrt[3]{x}", "root 3 of x"], ["절댓값", "\\left| x \\right|", "\\left| x \\right|", "LEFT | x RIGHT |"], ["괄호 자동크기", "\\left( \\frac{a}{b} \\right)", "\\left( \\frac{a}{b} \\right)", "LEFT ( a over b RIGHT )"], ["벡터", "\\vec{F}", "\\vec{F}", "vec F"], ["선분(위 줄)", "\\overline{AB}", "\\overline{AB}", "overline AB"], ["평균(bar)", "\\bar{x}", "\\bar{x}", "bar x"], ["모자(hat)", "\\hat{x}", "\\hat{x}", "hat x"], ["도트(dot)", "\\dot{x}", "\\dot{x}", "dot x"], ["곱하기", "A \\times B", "A \\times B", "A times B"], ["나누기", "A \\div B", "A \\div B", "A div B"], ["± 기호", "\\pm", "\\pm", "plusminus"], ["각도", "30^\\circ", "30^\\circ", "30 degree"], ["무한대", "\\infty", "\\infty", "inf"], ["약간 같음", "\\approx", "\\approx", "approx"], ["같지 않음", "\\neq", "\\neq", "neq"], ["이상/이하", "\\geq,\\ \\leq", "\\geq,\\ \\leq", ">=, <="], ["그리스 문자 α", "\\alpha", "\\alpha", "alpha"], ["그리스 문자 θ", "\\theta", "\\theta", "theta"], ["오메가", "\\Omega", "\\Omega", "OMEGA"], ["평행", "A \\parallel B", "A \\parallel B", "A parallel B"], ["수직", "A \\perp B", "A \\perp B", "A perp B"], ["행렬", "\\begin{bmatrix}a&b\\\\c&d\\end{bmatrix}", "\\begin{bmatrix}a&b\\\\c&d\\end{bmatrix}", "matrix{a#b;c#d}"], ["합계(시그마)", "\\sum_{i=1}^{n} x_i", "\\sum_{i=1}^{n} x_i", "sum from i=1 to n x_i"], ["적분", "\\int_0^1 x\\,dx", "\\int_0^1 x\\,dx", "int from 0 to 1 x dx"], ["편미분", "\\frac{\\partial y}{\\partial x}", "\\frac{\\partial y}{\\partial x}", "partial y over partial x"], ["극한", "\\lim_{x \\to 0} x", "\\lim_{x \\to 0} x", "lim from {x -> 0} x"], ["기울임체(italic)", "\\mathit{Voltage}", "\\mathit{Voltage}", "it Voltage"], ["똑바로 세우기(roman)", "\\mathrm{Voltage}", "\\mathrm{Voltage}", "rm Voltage"], ["단위·함수명 세우기", "5\\,\\mathrm{kV}", "5\\,\\mathrm{kV}", "5 rm kV"]]], ["크기 · 줄바꿈", [["\\displaystyle (크게)", "\\displaystyle\\sum_{i=1}^{n}\\frac{x_i}{y_i}", "\\displaystyle ", "(없음)"], ["줄바꿈 (= 정렬)", "\\begin{aligned}a&=b+c\\\\&=d\\end{aligned}", "\\begin{aligned}a&=b+c\\\\&=d\\end{aligned}", "a = b + c # = d"], ["줄바꿈 (가운데)", "\\begin{gathered}x^2+y^2=r^2\\\\y=\\sqrt{r^2-x^2}\\end{gathered}", "\\begin{gathered}x^2+y^2=r^2\\\\y=\\sqrt{r^2-x^2}\\end{gathered}", "x^2+y^2=r^2 # y=sqrt{r^2-x^2}"]]], ["공백", [["한 칸", "a\\,b", "\\,", ""], ["두 칸", "a\\;b", "\\;", ""], ["네 칸", "a\\quadb", "\\quad", ""], ["여덟 칸", "a\\qquadb", "\\qquad", ""]]], ["글자 크기", [["매우 작음", "\\tiny E=mc^2", "\\tiny ", ""], ["작음", "\\small E=mc^2", "\\small ", ""], ["기본", "\\normalsize E=mc^2", "\\normalsize ", ""], ["큼", "\\large E=mc^2", "\\large ", ""], ["더 큼", "\\Large E=mc^2", "\\Large ", ""], ["더더 큼", "\\LARGE E=mc^2", "\\LARGE ", ""], ["매우 큼", "\\huge E=mc^2", "\\huge ", ""], ["최대", "\\Huge E=mc^2", "\\Huge ", ""]]], ["색상", [["색상 1", "\\color{red}{x^2 + y^2 = z^2}", "\\color{red}{x^2 + y^2 = z^2}", ""], ["색상 2", "\\color{blue}{E = mc^2}", "\\color{blue}{E = mc^2}", ""], ["색상 3", "\\color{green}{\\int_a^b f(x)\\,dx}", "\\color{green}{\\int_a^b f(x)\\,dx}", ""], ["색상 4", "\\color{#FF00FF}{a + b = c}", "\\color{#FF00FF}{a + b = c}", ""]]]];
 const RECENT_KEY = "specialToolbarRecent_v2";
 const toastEl = document.getElementById("toast");
 const combo = document.getElementById("combo");
@@ -226,14 +242,44 @@ function makeGojuon(name,kata){
 }
 function renderGroups(){
   const wrap=document.getElementById("groups"); wrap.innerHTML="";
-  if(jaMode){ wrap.appendChild(makeGojuon("히라가나 (오십음도)",false)); wrap.appendChild(makeGojuon("카타카나 (오십음도)",true)); }
-  (jaMode?JA_GROUPS:GROUPS).forEach(([name,items])=>{
+  if(mode==="math"){ renderMath(wrap); return; }
+  if(mode==="ja"){ wrap.appendChild(makeGojuon("히라가나 (오십음도)",false)); wrap.appendChild(makeGojuon("카타카나 (오십음도)",true)); }
+  (mode==="ja"?JA_GROUPS:GROUPS).forEach(([name,items])=>{
     const g=document.createElement("div"); g.className="group";
     const lab=document.createElement("div"); lab.className="glabel"; lab.textContent=name;
     const row=document.createElement("div"); row.className="row";
     items.map(normalize).forEach(it=>row.appendChild(makeBtn(it)));
     g.appendChild(lab); g.appendChild(row); wrap.appendChild(g);
   });
+}
+/* 수식설명 탭: 표시 결과는 MathJax(SVG)로 그리고, LaTeX·HWP 칸을 누르면 조합창에 쌓이며 복사됨 */
+let mjLoading=null;
+function loadMJ(){
+  if(window.MathJax && MathJax.typesetPromise) return Promise.resolve();
+  if(mjLoading) return mjLoading;
+  window.MathJax={tex:{inlineMath:[["\\(","\\)"]]},svg:{fontCache:"none"},options:{skipHtmlTags:["script","style","textarea","pre","code"]}};
+  mjLoading=new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"; s.onload=()=>{ MathJax.startup.promise.then(ok,no); }; s.onerror=()=>{ mjLoading=null; no(); }; document.head.appendChild(s); });
+  return mjLoading;
+}
+function renderMath(wrap){
+  const note=document.createElement("div"); note.className="mnote"; note.textContent="LaTeX·HWP 칸을 누르면 조합창에 쌓이고 복사됩니다. 표시 결과는 인터넷 연결 시 그려집니다.";
+  wrap.appendChild(note);
+  MATH.forEach(([title,rows])=>{
+    const g=document.createElement("div"); g.className="msec";
+    const lab=document.createElement("div"); lab.className="glabel"; lab.textContent=title; g.appendChild(lab);
+    const t=document.createElement("table"); t.className="mt";
+    t.innerHTML="<thead><tr><th>기능</th><th>결과</th><th>LaTeX</th><th>한글(HWP)</th></tr></thead>";
+    const tb=document.createElement("tbody");
+    rows.forEach(([name,show,tex,hwp])=>{
+      const tr=document.createElement("tr");
+      const a=document.createElement("td"); a.textContent=name;
+      const r=document.createElement("td"); r.className="r"; r.textContent="\\("+show+"\\)";
+      const mk=(txt)=>{ const c=document.createElement("td"); c.className="c"; c.textContent=txt||"-"; if(txt&&txt!=="(없음)") c.addEventListener("click",()=>onPick({text:txt,label:txt.length>14?txt.slice(0,14)+"…":txt})); return c; };
+      tr.append(a,r,mk(tex),mk(hwp)); tb.appendChild(tr);
+    });
+    t.appendChild(tb); g.appendChild(t); wrap.appendChild(g);
+  });
+  loadMJ().then(()=>MathJax.typesetPromise([wrap])).catch(()=>{ note.textContent="표시 결과를 그리려면 인터넷 연결이 필요합니다. (LaTeX·HWP 복사는 가능)"; });
 }
 function renderRecent(){
   const row=document.getElementById("recentRow"); row.innerHTML="";
@@ -296,19 +342,18 @@ pipBtn.addEventListener("click",async()=>{
   }catch(e){ showToast("작은 창 열기에 실패했어요"); }
 });
 
-// 일본어 ↔ 특수문자 전환
-const jaBtn=document.getElementById("jaBtn");
+// 탭 전환: 특수문자 / 일본어 / 수식설명
+const tabsEl=document.querySelector(".bar");
 function applyMode(){
-  jaBtn.textContent = jaMode ? "특수문자" : "일본어";
-  jaBtn.title = jaMode ? "특수문자 화면으로 돌아가기" : "일본어(히라가나·카타카나) 입력 화면으로 전환";
-  jaBtn.classList.toggle("on", jaMode);
+  tabsEl.querySelectorAll("button[data-m]").forEach(b=>b.classList.toggle("on",b.dataset.m===mode));
+  document.getElementById("recent").style.display=(mode==="math")?"none":"";
   renderGroups();
 }
-jaBtn.addEventListener("click",()=>{
-  jaMode=!jaMode;
-  try{localStorage.setItem(MODE_KEY, jaMode?"ja":"sc");}catch(e){}
+tabsEl.addEventListener("click",e=>{
+  const b=e.target.closest("button[data-m]"); if(!b) return;
+  mode=(mode===b.dataset.m)?"sc":b.dataset.m;
+  try{localStorage.setItem(MODE_KEY, mode);}catch(err){}
   applyMode();
-  showToast(jaMode?"일본어 입력":"특수문자");
 });
 applyMode(); renderRecent();
 </script>
