@@ -71,14 +71,60 @@ html.hub-mini .opt-full{display:none}
   }
   function go(k) { if (!deck.length) return; cur = (k + deck.length) % deck.length; show(); if (S.autospk) speak(); }
   const next = () => go(cur + 1), prev = () => go(cur - 1);
-  /* 읽어주기: 삽입된 음성(JVOICE) 우선, 없으면 브라우저 일본어 음성 */
+  /* 백그라운드 오디오: HTMLAudioElement + Media Session을 우선 사용 */
   const au = new Audio();
+  au.preload = 'auto';
+  au.setAttribute('playsinline', '');
+  au.setAttribute('webkit-playsinline', '');
+  /* iOS Safari의 오디오 세션 힌트. 미지원 브라우저에서는 무시 */
+  try { if ('audioSession' in navigator) navigator.audioSession.type = 'playback'; } catch (x) {}
+
+  /* 잠금 화면 미디어 컨트롤 등록. 이것만으로 백그라운드 실행이 보장되지는 않음 */
+  function setMediaState(state) {
+    try { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = state; } catch (x) {}
+  }
+  try {
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: '일본어 단어 학습',
+        artist: 'Japanese Word Madness',
+        album: 'JLPT 단어 읽어주기'
+      });
+      navigator.mediaSession.setActionHandler('play', () => speak());
+      navigator.mediaSession.setActionHandler('pause', () => {
+        stopRead();
+        setMediaState('paused');
+      });
+      navigator.mediaSession.setActionHandler('stop', () => {
+        stopRead();
+        setMediaState('none');
+      });
+      navigator.mediaSession.setActionHandler('previoustrack', () => prev());
+      navigator.mediaSession.setActionHandler('nexttrack', () => next());
+    }
+  } catch (x) {}
+
   /* 일본어 → 한글 뜻 순서로 읽기. 자동 넘기기 중이면 다 읽은 뒤 다음 단어 */
   let run = 0, wait = 0, utter = null;
-  function stopRead() { run++; clearTimeout(wait); clearTimeout(timer); clearInterval(timer); au.onended = au.onerror = null; try { au.pause(); } catch (x) {} try { speechSynthesis.cancel(); } catch (x) {} }
+  function stopRead() {
+    run++; clearTimeout(wait); clearTimeout(timer); clearInterval(timer);
+    au.onended = au.onerror = null;
+    try { au.pause(); } catch (x) {}
+    try { speechSynthesis.cancel(); } catch (x) {}
+  }
   function speak() {
     const e = deck[cur]; if (!e) return;
     stopRead();
+    setMediaState('playing');
+    try {
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: e[1] + (e[2] && e[1] !== e[2] ? ' · ' + e[2] : ''),
+          artist: '일본어 단어 학습',
+          album: 'JLPT ' + e[0]
+        });
+      }
+    } catch (x) {}
     const my = run, ja = e[2] || e[1];
     const jaText = ja.replace(/[(（][^)）]*[)）]/g, '').replace(/[～〜~]/g, '') || ja;
     const ko = e[3].replace(/\(오\)/g, '').replace(/^([～〜~][^(（]*)[(（]/, '$1, ').replace(/[()（）]/g, '').replace(/[～〜~]/g, '');
@@ -88,7 +134,21 @@ html.hub-mini .opt-full{display:none}
       const after = () => { if (done || my !== run) return; done = true; clearTimeout(wait); then(); };
       wait = setTimeout(after, 4000 + text.length * 250);
       try {
-        if (clip) { au.onended = au.onerror = after; au.src = 'data:audio/mpeg;base64,' + clip; au.play().catch(after); return; }
+        if (clip) {
+          au.onended = au.onerror = after;
+          au.src = 'data:audio/mpeg;base64,' + clip;
+          au.play().catch(() => {
+            /* 자동 재생 제한 등으로 HTML 오디오가 실패하면 기존 TTS로 대체 */
+            if (lang === 'ja-JP') {
+              au.onended = au.onerror = null;
+              const u = utter = new SpeechSynthesisUtterance(text);
+              u.lang = lang; u.rate = 0.9;
+              u.onend = u.onerror = after;
+              speechSynthesis.speak(u);
+            } else after();
+          });
+          return;
+        }
         const u = utter = new SpeechSynthesisUtterance(text); u.lang = lang; u.rate = 0.9;
         const v = (speechSynthesis.getVoices() || []).find(v => v.lang.toLowerCase().startsWith(lang.slice(0, 2))); if (v) u.voice = v;
         u.onend = u.onerror = after; speechSynthesis.speak(u);
@@ -98,7 +158,10 @@ html.hub-mini .opt-full{display:none}
       wait = setTimeout(() => {
         if (my !== run) return;
         shownMean = true; $('mean').classList.remove('hide');
-        say(ko, 'ko-KR', null, () => { if (S.auto && S.autospk) wait = setTimeout(() => { if (my === run) next(); }, 1200); });
+        say(ko, 'ko-KR', null, () => {
+          setMediaState('paused');
+          if (S.auto && S.autospk) wait = setTimeout(() => { if (my === run) next(); }, 1200);
+        });
       }, 600);
     });
   }
